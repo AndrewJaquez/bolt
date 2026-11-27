@@ -1,0 +1,64 @@
+<!-- Starter scene: one hex bolt in a flat plate, a wrist camera above it.
+Threads are faked: the bolt's slide joint is tied to its turn joint
+(1.25 mm of travel per full turn, like an M8 bolt). -->
+<mujoco model="bolt_on_plate">
+<option timestep="0.002" gravity="0 0 -9.81"/>
+
+<visual>
+<global offwidth="640" offheight="480"/>
+</visual>
+
+<asset>
+<texture name="grid" type="2d" builtin="checker" rgb1=".25 .25 .28" rgb2=".3 .3 .33" width="256" height="256"/>
+<material name="floor" texture="grid" texrepeat="4 4"/>
+<material name="steel" rgba=".7 .7 .72 1" specular=".8" shininess=".6"/>
+<material name="plate" rgba=".35 .4 .45 1"/>
+</asset>
+
+<worldbody>
+<light pos="0 0 1.5" dir="0 0 -1" diffuse=".9 .9 .9"/>
+<geom name="floor" type="plane" size="1 1 .01" material="floor"/>
+
+<!-- Flat plate the bolt threads into -->
+<body name="plate" pos="0 0 0.01">
+<geom name="plate" type="box" size=".15 .15 .01" material="plate"/>
+</body>
+
+<!-- The bolt: turns about z and slides along z -->
+<body name="bolt" pos="0 0 0.026" gravcomp="1">
+<!-- gravcomp: the threads carry the bolt's weight -->
+<joint name="bolt_turn" type="hinge" axis="0 0 1" damping="0.05"/>
+<joint name="bolt_travel" type="slide" axis="0 0 1" range="0 0.02"/>
+<!-- 13 mm hex head, approximated by a 6-sided cylinder mesh -->
+<geom name="bolt_head" type="mesh" mesh="hex" material="steel" mass="0.02" contype="0" conaffinity="0"/>
+<geom name="bolt_shank" type="cylinder" size=".004 .012" pos="0 0 -.016" material="steel" mass="0.01" contype="0" conaffinity="0"/>
+</body>
+
+<!-- Wrist camera, stand-in for the camera on the robot's arm.
+It's a mocap body, so a script can move it anywhere. -->
+<body name="wrist" mocap="true" pos="0.05 -0.05 0.25">
+<camera name="wrist_cam" mode="targetbody" target="bolt" fovy="45"/>
+<geom type="box" size=".01 .01 .01" rgba=".9 .5 .1 1" contype="0" conaffinity="0"/>
+</body>
+</worldbody>
+
+<asset>
+<mesh name="hex" vertex="
+.0065 0 -.004 .00325 .00563 -.004 -.00325 .00563 -.004
+-.0065 0 -.004 -.00325 -.00563 -.004 .00325 -.00563 -.004
+.0065 0 .004 .00325 .00563 .004 -.00325 .00563 .004
+-.0065 0 .004 -.00325 -.00563 .004 .00325 -.00563 .004"/>
+</asset>
+
+<!-- Fake threads: travel = pitch/(2*pi) * turn. Turning counterclockwise
+(positive) raises the bolt, i.e. loosens it. -->
+<equality>
+<joint joint1="bolt_travel" joint2="bolt_turn" polycoef="0 0.000199 0 0 0" solref="0.004 1"/>
+</equality>
+
+<!-- Stand-in for the tool: a torque motor on the bolt. Later this gets
+replaced by a real arm holding a socket. -->
+<actuator>
+<motor name="wrench" joint="bolt_turn" gear="1" ctrlrange="-2 2"/>
+</actuator>
+</mujoco>
